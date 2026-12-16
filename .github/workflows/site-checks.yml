@@ -1,0 +1,31 @@
+name: Site Checks
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  validate-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Validate HTML syntax
+        run: npx --yes htmlhint index.html
+
+      - name: Check JS syntax
+        run: |
+          node --check colorEngine.js
+          node --check chatBrain.js
+
+      - name: Run automated color & chat tests
+        run: npm test

@@ -1,0 +1,2046 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chroma Analyst — Perceptual Color Science &amp; AI Palette Studio</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23F43F5E'/%3E%3Cstop offset='35%25' stop-color='%23A855F7'/%3E%3Cstop offset='70%25' stop-color='%233B82F6'/%3E%3Cstop offset='100%25' stop-color='%2310B981'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Ctext x='50%25' y='55%25' text-anchor='middle' dominant-baseline='middle' fill='white' font-family='sans-serif' font-weight='700' font-size='26'%3ECA%3C/text%3E%3C/svg%3E" />
+  <meta name="theme-color" content="#07080C" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-mark">CA</div>
+        <div>
+          <div class="brand-title">Chroma Analyst</div>
+          <div class="brand-sub">CIELAB · OKLCH · ΔE00 · WCAG 2.1</div>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button type="button" id="savedPalettesBtn" class="header-btn mobile-only-saved">Saved (0)</button>
+        <button type="button" id="clearChatBtn" class="header-btn muted">Clear</button>
+      </div>
+    </header>
+
+    <div class="telemetry-strip" id="telemetryStrip">
+      <div class="telemetry-left">
+        <span class="telemetry-led" id="telemetryLed"></span>
+        <span id="telemetryActiveText">ACTIVE // <strong>#6366F1</strong> (Indigo)</span>
+      </div>
+      <div class="telemetry-right" id="telemetryReadout">OKLCH 0.585 · 0.204 · 277° &nbsp;|&nbsp; WCAG AA (4.63:1)</div>
+    </div>
+
+    <div class="workspace">
+      <div class="chat-column">
+        <main id="chatFeed" class="chat-feed" aria-live="polite"></main>
+
+        <footer class="composer-wrap">
+          <div class="starter-chips" id="starterChips">
+            <button type="button" class="starter-chip" data-prompt="Find my color season">Find my color season</button>
+            <button type="button" class="starter-chip" data-prompt="Analyze #2E4057">Analyze #2E4057</button>
+            <button type="button" class="starter-chip" data-prompt="Dark monochrome UI + emerald">Dark monochrome UI + emerald</button>
+            <button type="button" class="starter-chip" data-action="upload">Upload outfit photo</button>
+            <button type="button" class="starter-chip" data-prompt="Skin tone analyzer">Skin tone analyzer</button>
+            <button type="button" class="starter-chip" data-prompt="Outfit matcher #2E4057">Outfit matcher</button>
+            <button type="button" class="starter-chip" data-prompt="Gradient #6366F1 and #EC4899">Gradient studio</button>
+          </div>
+
+          <div id="uploadPreviewBar" class="upload-preview-bar">
+            <img id="uploadThumb" alt="Uploaded preview" />
+            <div class="upload-preview-meta">
+              <div id="uploadFileName" class="upload-preview-name"></div>
+              <div class="upload-preview-sub">Ready for CIELAB K-Means++ extraction</div>
+            </div>
+            <button type="button" id="clearUploadBtn" class="btn-secondary" aria-label="Remove image">Remove</button>
+          </div>
+
+          <!-- Live Paint & Skin Tone Popover -->
+          <div id="paintPopover" class="paint-popover" role="dialog" aria-label="Live Color and Skin Tone Picker">
+            <div class="paint-popover-hdr">
+              <div class="mode-tabs" id="popoverTabs" style="flex:1;">
+                <button type="button" class="mode-tab active" data-ptab="paint">Paint Picker</button>
+                <button type="button" class="mode-tab" data-ptab="skin">Skin Customizer</button>
+              </div>
+              <button type="button" id="closePopoverBtn" class="btn-secondary" style="padding:4px 8px;">✕</button>
+            </div>
+
+            <div id="popPanelPaint" class="mode-panel active">
+              <div class="paint-canvas-wrap" id="paintCanvasWrap">
+                <canvas id="paintCanvas" class="paint-canvas" width="320" height="150"></canvas>
+                <div id="paintCursor" class="paint-cursor" style="left:75%;top:25%;"></div>
+              </div>
+              <div class="tweak-control">
+                <div class="tweak-label"><span>Hue</span><span id="paintHueVal">210°</span></div>
+                <input type="range" id="paintHueSlider" class="tweak-slider" min="0" max="360" value="210" />
+              </div>
+              <div class="paint-preview-row">
+                <div id="paintLiveSwatch" class="paint-live-swatch" style="background:#3B82F6;"></div>
+                <span id="paintHexReadout" class="paint-hex-readout">#3B82F6</span>
+                <button type="button" id="paintEyedropperBtn" class="btn-secondary" title="Pick color from screen (Chrome/Edge)" aria-label="Screen Eyedropper" style="padding:6px 9px;">Eyedropper</button>
+                <input type="color" id="paintNativePicker" class="color-well" value="#3B82F6" title="System color picker" aria-label="System color picker" />
+              </div>
+              <div style="display:flex;gap:8px;">
+                <button type="button" id="paintInsertBtn" class="btn-secondary" style="flex:1;justify-content:center;">Insert to Box</button>
+                <button type="button" id="paintAnalyzeBtn" class="btn-primary" style="flex:1;">Analyze</button>
+              </div>
+            </div>
+
+            <div id="popPanelSkin" class="mode-panel">
+              <div id="popSkinGrid" class="skin-grid"></div>
+              <div class="skin-adjust-box">
+                <div class="tweak-control">
+                  <div class="tweak-label"><span>Skin Depth (Light ↔ Deep)</span><span id="skinDepthVal">70%</span></div>
+                  <input type="range" id="skinDepthSlider" class="tweak-slider" min="24" max="93" value="70" />
+                </div>
+                <div class="tweak-control">
+                  <div class="tweak-label"><span>Undertone (Cool ↔ Warm)</span><span id="skinWarmthVal">55°</span></div>
+                  <input type="range" id="skinWarmthSlider" class="tweak-slider" min="15" max="85" value="55" />
+                </div>
+              </div>
+              <div class="paint-preview-row">
+                <div id="skinLiveSwatch" class="paint-live-swatch" style="background:#CFA37E;"></div>
+                <span id="skinHexReadout" class="paint-hex-readout">#CFA37E · Custom Skin</span>
+              </div>
+              <div style="display:flex;gap:8px;">
+                <button type="button" id="skinInsertBtn" class="btn-secondary" style="flex:1;justify-content:center;">Insert to Box</button>
+                <button type="button" id="skinPopAnalyzeBtn" class="btn-primary" style="flex:1;">Analyze Skin</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="cmdAutocomplete" class="cmd-autocomplete" role="listbox" aria-label="Command suggestions"></div>
+
+          <form id="composerForm" class="composer-bar">
+            <input type="file" id="imageInput" accept="image/*" hidden />
+            <button type="button" id="paintToggleBtn" class="icon-btn" title="Live Paint &amp; Skin Tone Picker" aria-label="Open live color picker">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="13.5" cy="6.5" r="0.5" fill="currentColor"></circle>
+                <circle cx="17.5" cy="10.5" r="0.5" fill="currentColor"></circle>
+                <circle cx="8.5" cy="7.5" r="0.5" fill="currentColor"></circle>
+                <circle cx="6.5" cy="12.5" r="0.5" fill="currentColor"></circle>
+                <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"></path>
+              </svg>
+            </button>
+            <button type="button" id="uploadBtn" class="icon-btn" title="Upload or drop image" aria-label="Upload image">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                <polyline points="21 15 16 10 5 21"></polyline>
+              </svg>
+            </button>
+            <input
+              id="promptInput"
+              class="composer-input"
+              type="text"
+              placeholder="Type help or / for commands, #HEX, or press Ctrl+K..."
+              autocomplete="off"
+            />
+            <button type="submit" class="send-btn">Analyze</button>
+          </form>
+        </footer>
+      </div>
+
+      <!-- PC-Friendly Color Studio Sidebar -->
+      <aside class="studio-sidebar" aria-label="Color Studio Inspector">
+        <div class="studio-card">
+          <div class="studio-card-title" style="display:flex;align-items:center;justify-content:space-between;">
+            <span>Color &amp; Skin Tone Selector</span>
+            <button type="button" id="inspireBtn" class="btn-secondary" style="padding:3px 9px;font-size:11px;" title="Generate a curated inspiration color">Inspire Me</button>
+          </div>
+          <div class="mode-tabs" id="studioModeTabs">
+            <button type="button" class="mode-tab active" data-mode="hex">HEX</button>
+            <button type="button" class="mode-tab" data-mode="rgb">RGB</button>
+            <button type="button" class="mode-tab" data-mode="skin">Skin Tone</button>
+          </div>
+
+          <div id="modePanelHex" class="mode-panel active">
+            <div class="picker-row">
+              <input type="color" id="studioColorPicker" class="color-well" value="#6366F1" aria-label="Pick color" />
+              <input type="text" id="studioHexInput" class="studio-hex-input" value="#6366F1" maxlength="7" aria-label="Hex value" />
+              <button type="button" id="studioInspectBtn" class="btn-primary">Inspect</button>
+            </div>
+          </div>
+
+          <div id="modePanelRgb" class="mode-panel">
+            <div class="picker-row">
+              <input type="color" id="studioRgbWell" class="color-well" value="#6366F1" aria-label="Pick RGB color" />
+              <div class="rgb-grid">
+                <label class="rgb-field"><span>R</span><input type="number" id="rgbR" class="rgb-input" min="0" max="255" value="99" /></label>
+                <label class="rgb-field"><span>G</span><input type="number" id="rgbG" class="rgb-input" min="0" max="255" value="102" /></label>
+                <label class="rgb-field"><span>B</span><input type="number" id="rgbB" class="rgb-input" min="0" max="255" value="241" /></label>
+              </div>
+            </div>
+            <button type="button" id="studioRgbInspectBtn" class="btn-primary">Analyze RGB</button>
+          </div>
+
+          <div id="modePanelSkin" class="mode-panel">
+            <div id="skinGrid" class="skin-grid"></div>
+            <div class="skin-selected-label">
+              <span id="skinSelectedName">Select a skin tone</span>
+              <button type="button" id="skinAnalyzeBtn" class="btn-primary">Analyze Skin</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="studio-card">
+          <div class="studio-card-title">Live Contrast Lab</div>
+          <div class="contrast-lab-row">
+            <label style="font-size:12px;color:var(--text-muted);display:flex;align-items:center;gap:6px;">
+              FG <input type="color" id="labFgPicker" class="color-well" value="#00E5FF" aria-label="Foreground color" />
+            </label>
+            <label style="font-size:12px;color:var(--text-muted);display:flex;align-items:center;gap:6px;">
+              BG <input type="color" id="labBgPicker" class="color-well" value="#121216" aria-label="Background color" />
+            </label>
+            <button type="button" id="labCheckBtn" class="btn-secondary">Send</button>
+          </div>
+          <div id="labPreview" class="contrast-lab-preview">
+            <span>Aa Bb Cc</span>
+            <span id="labRatioBadge">11.4:1 · AAA</span>
+          </div>
+          <div class="contrast-lab-actions">
+            <button type="button" id="labAutoFixBtn" class="btn-autofix" title="Adjust FG lightness in OKLCH to meet WCAG AA (4.5:1)">Auto-Fix AA (4.5:1)</button>
+          </div>
+        </div>
+
+        <div class="studio-card">
+          <div class="studio-card-title">Recent Colors</div>
+          <div id="recentColorsStrip" class="recent-strip"><span class="recent-empty">Inspected colors appear here</span></div>
+        </div>
+
+        <div class="studio-card" style="flex:1;min-height:160px;">
+          <div class="studio-card-title" id="sidebarSavedTitle">Saved Palettes (0)</div>
+          <div id="sidebarSavedList" class="saved-list"></div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Export Palette Modal -->
+  <div id="exportModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="exportModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="exportModalTitle" class="modal-title">Export Palette</h2>
+        <button type="button" id="closeModalBtn" class="btn-secondary">Close</button>
+      </div>
+      <div class="export-tabs" id="exportTabs">
+        <button type="button" class="export-tab active" data-format="css">CSS Variables</button>
+        <button type="button" class="export-tab" data-format="scss">SCSS</button>
+        <button type="button" class="export-tab" data-format="tailwind">Tailwind Config</button>
+        <button type="button" class="export-tab" data-format="svg">SVG Card</button>
+        <button type="button" class="export-tab" data-format="json">JSON</button>
+      </div>
+      <pre id="exportCode" class="export-code"></pre>
+      <div class="modal-footer">
+        <button type="button" id="copyShareLinkBtn" class="btn-secondary">Copy Share Link</button>
+        <button type="button" id="downloadPngBtn" class="btn-secondary">Download PNG Card</button>
+        <button type="button" id="copyExportBtn" class="btn-primary">Copy Code</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Saved Palettes Modal (Mobile) -->
+  <div id="savedModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="savedModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="savedModalTitle" class="modal-title">Saved Palettes</h2>
+        <button type="button" id="closeSavedModalBtn" class="btn-secondary">Close</button>
+      </div>
+      <div id="savedList" class="saved-list"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status">Copied!</div>
+
+  <script type="module">
+    import {
+      extractDominantColors,
+      simulateColorBlindness,
+      getContrastRatio,
+      hexToOklch,
+      oklchToHex,
+      normalizeHex,
+      hexToRgb,
+      rgbToHex,
+      hslToRgb,
+      SKIN_TONE_PRESETS,
+      getNearestColorName
+    } from './colorEngine.js';
+    import { processUserMessage } from './chatBrain.js';
+
+    const STORAGE_CHAT_KEY = 'chroma_analyst_chat_v1';
+    const STORAGE_PALETTES_KEY = 'chroma_analyst_saved_palettes_v1';
+    const STORAGE_RECENT_KEY = 'chroma_analyst_recent_colors_v1';
+
+    const chatFeed = document.getElementById('chatFeed');
+    const composerForm = document.getElementById('composerForm');
+    const promptInput = document.getElementById('promptInput');
+    const imageInput = document.getElementById('imageInput');
+    const uploadBtn = document.getElementById('uploadBtn');
+    const uploadPreviewBar = document.getElementById('uploadPreviewBar');
+    const uploadThumb = document.getElementById('uploadThumb');
+    const uploadFileName = document.getElementById('uploadFileName');
+    const clearUploadBtn = document.getElementById('clearUploadBtn');
+    const starterChips = document.getElementById('starterChips');
+    const exportModal = document.getElementById('exportModal');
+    const exportTabs = document.getElementById('exportTabs');
+    const exportCode = document.getElementById('exportCode');
+    const copyExportBtn = document.getElementById('copyExportBtn');
+    const downloadPngBtn = document.getElementById('downloadPngBtn');
+    const closeModalBtn = document.getElementById('closeModalBtn');
+    const savedPalettesBtn = document.getElementById('savedPalettesBtn');
+    const savedModal = document.getElementById('savedModal');
+    const savedList = document.getElementById('savedList');
+    const closeSavedModalBtn = document.getElementById('closeSavedModalBtn');
+    const clearChatBtn = document.getElementById('clearChatBtn');
+    const toast = document.getElementById('toast');
+
+    // Desktop Sidebar Controls
+    const studioColorPicker = document.getElementById('studioColorPicker');
+    const studioHexInput = document.getElementById('studioHexInput');
+    const studioInspectBtn = document.getElementById('studioInspectBtn');
+    const labFgPicker = document.getElementById('labFgPicker');
+    const labBgPicker = document.getElementById('labBgPicker');
+    const labCheckBtn = document.getElementById('labCheckBtn');
+    const labPreview = document.getElementById('labPreview');
+    const labRatioBadge = document.getElementById('labRatioBadge');
+    const sidebarSavedTitle = document.getElementById('sidebarSavedTitle');
+    const sidebarSavedList = document.getElementById('sidebarSavedList');
+    const labAutoFixBtn = document.getElementById('labAutoFixBtn');
+    const recentColorsStrip = document.getElementById('recentColorsStrip');
+    const cmdAutocomplete = document.getElementById('cmdAutocomplete');
+    const copyShareLinkBtn = document.getElementById('copyShareLinkBtn');
+
+    let pendingImage = null;
+    let activePalette = null;
+    let activeFormat = 'css';
+    let toastTimer = null;
+    let chatHistory = [];
+    let savedPalettes = [];
+    let recentColors = [];
+    let lastCommandText = '';
+
+    function loadStorage(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch {
+        return fallback;
+      }
+    }
+
+    function saveStorage(key, value) {
+      try {
+        localStorage.setItem(key, JSON.stringify(value));
+      } catch {
+        // Ignore storage quota / sandbox restrictions
+      }
+    }
+
+    function showToast(msg = 'Copied!') {
+      toast.textContent = msg;
+      toast.classList.add('visible');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove('visible'), 1800);
+    }
+
+    async function copyToClipboard(text, message = 'Copied!') {
+      if (navigator.clipboard && window.isSecureContext) {
+        try {
+          await navigator.clipboard.writeText(text);
+          showToast(message);
+          return;
+        } catch {
+          // Fall through to execCommand fallback
+        }
+      }
+      try {
+        const prevScroll = chatFeed.scrollTop;
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.top = '0';
+        ta.style.left = '0';
+        ta.style.width = '1px';
+        ta.style.height = '1px';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus({ preventScroll: true });
+        ta.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        chatFeed.scrollTop = prevScroll;
+        showToast(ok ? message : 'Copy failed');
+      } catch {
+        showToast('Copy failed');
+      }
+    }
+
+    function renderSavedInto(containerEl) {
+      containerEl.innerHTML = '';
+      if (!savedPalettes.length) {
+        const empty = document.createElement('div');
+        empty.className = 'saved-empty';
+        empty.textContent = 'No saved palettes yet. Click "Save Palette" on any result.';
+        containerEl.appendChild(empty);
+        return;
+      }
+
+      savedPalettes.forEach((p) => {
+        const item = document.createElement('div');
+        item.className = 'saved-item';
+
+        const top = document.createElement('div');
+        top.className = 'saved-item-top';
+
+        const name = document.createElement('span');
+        name.className = 'saved-item-name';
+        name.textContent = p.name;
+
+        const btns = document.createElement('div');
+        btns.style.display = 'flex';
+        btns.style.gap = '6px';
+
+        const expBtn = document.createElement('button');
+        expBtn.type = 'button';
+        expBtn.className = 'btn-secondary';
+        expBtn.textContent = 'Export';
+        expBtn.addEventListener('click', () => {
+          savedModal.classList.remove('open');
+          openExportModal(p);
+        });
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'btn-secondary';
+        delBtn.textContent = 'Del';
+        delBtn.addEventListener('click', () => {
+          savedPalettes = savedPalettes.filter((x) => x.id !== p.id);
+          saveStorage(STORAGE_PALETTES_KEY, savedPalettes);
+          syncSavedViews();
+        });
+
+        btns.appendChild(expBtn);
+        btns.appendChild(delBtn);
+        top.appendChild(name);
+        top.appendChild(btns);
+
+        const strip = document.createElement('div');
+        strip.className = 'saved-strip';
+        p.colors.forEach((c) => {
+          const seg = document.createElement('div');
+          seg.className = 'saved-strip-seg';
+          seg.style.backgroundColor = c.hex;
+          seg.title = `${c.hex} (${c.role || c.name})`;
+          strip.appendChild(seg);
+        });
+
+        item.appendChild(top);
+        item.appendChild(strip);
+        containerEl.appendChild(item);
+      });
+    }
+
+    function syncSavedViews() {
+      savedPalettesBtn.textContent = `Saved (${savedPalettes.length})`;
+      sidebarSavedTitle.textContent = `Saved Palettes (${savedPalettes.length})`;
+      renderSavedInto(sidebarSavedList);
+      if (savedModal.classList.contains('open')) {
+        renderSavedInto(savedList);
+      }
+    }
+
+    function savePaletteItem(palette) {
+      if (!palette || !palette.colors || !palette.colors.length) return;
+      const sig = palette.colors.map((c) => c.hex).join(',');
+      if (savedPalettes.some((p) => p.colors.map((c) => c.hex).join(',') === sig)) {
+        showToast('Palette already saved');
+        return;
+      }
+      savedPalettes.unshift({
+        id: Date.now(),
+        name: palette.name || 'Saved Palette',
+        colors: palette.colors
+      });
+      saveStorage(STORAGE_PALETTES_KEY, savedPalettes);
+      syncSavedViews();
+      showToast('Palette saved!');
+    }
+
+    function updateContrastLab() {
+      const fg = labFgPicker.value.toUpperCase();
+      const bg = labBgPicker.value.toUpperCase();
+      const c = getContrastRatio(fg, bg);
+      labPreview.style.color = fg;
+      labPreview.style.backgroundColor = bg;
+      labRatioBadge.textContent = `${c.ratio}:1 · ${c.badge}`;
+      if (labAutoFixBtn) {
+        labAutoFixBtn.disabled = c.ratio >= 4.5;
+        labAutoFixBtn.textContent = c.ratio >= 4.5 ? 'WCAG AA Met ✓' : 'Auto-Fix AA (4.5:1)';
+      }
+    }
+
+    function autoFixContrastLab() {
+      const fg = labFgPicker.value.toUpperCase();
+      const bg = labBgPicker.value.toUpperCase();
+      if (getContrastRatio(fg, bg).ratio >= 4.5) return;
+      const fgOk = hexToOklch(fg) || { L: 0.7, C: 0.1, h: 240 };
+      const bgOk = hexToOklch(bg) || { L: 0.1, C: 0, h: 0 };
+      const goLighter = bgOk.L < 0.55;
+      let bestHex = fg;
+      let bestRatio = getContrastRatio(fg, bg).ratio;
+      for (let i = 1; i <= 40; i++) {
+        const nextL = goLighter
+          ? Math.min(0.99, fgOk.L + i * 0.02)
+          : Math.max(0.05, fgOk.L - i * 0.02);
+        const cand = oklchToHex(nextL, fgOk.C, fgOk.h);
+        const r = getContrastRatio(cand, bg).ratio;
+        if (r > bestRatio) {
+          bestRatio = r;
+          bestHex = cand;
+        }
+        if (r >= 4.5) break;
+      }
+      if (bestRatio < 4.5) {
+        const fallback = goLighter ? '#F8FAFC' : '#09090B';
+        if (getContrastRatio(fallback, bg).ratio > bestRatio) {
+          bestHex = fallback;
+          bestRatio = getContrastRatio(fallback, bg).ratio;
+        }
+      }
+      labFgPicker.value = bestHex;
+      updateContrastLab();
+      showToast(`Adjusted FG to ${bestHex} (${bestRatio}:1)`);
+    }
+
+    function renderRecentColors() {
+      if (!recentColorsStrip) return;
+      recentColorsStrip.innerHTML = '';
+      if (!recentColors.length) {
+        recentColorsStrip.innerHTML = '<span class="recent-empty">Inspected colors appear here</span>';
+        return;
+      }
+      recentColors.forEach((hex) => {
+        const dot = document.createElement('button');
+        dot.type = 'button';
+        dot.className = 'recent-dot';
+        dot.style.backgroundColor = hex;
+        dot.title = `${getNearestColorName(hex)} (${hex}) — Click to analyze`;
+        dot.setAttribute('aria-label', `Analyze ${hex}`);
+        dot.addEventListener('click', () => {
+          studioColorPicker.value = hex;
+          studioHexInput.value = hex;
+          submitPrompt(`Analyze ${hex}`);
+        });
+        recentColorsStrip.appendChild(dot);
+      });
+    }
+
+    function addRecentColor(hex) {
+      if (!hex || !/^#[0-9A-F]{6}$/i.test(hex)) return;
+      const up = hex.toUpperCase();
+      recentColors = [up, ...recentColors.filter((c) => c !== up)].slice(0, 8);
+      saveStorage(STORAGE_RECENT_KEY, recentColors);
+      renderRecentColors();
+    }
+
+    function setPrismAccent(hex) {
+      const rgb = hexToRgb(hex);
+      if (!rgb) return;
+      const up = hex.toUpperCase();
+      const root = document.documentElement.style;
+      root.setProperty('--prism-accent', up);
+      root.setProperty('--prism-glow-a', `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.20)`);
+      root.setProperty('--prism-glow-b', `rgba(${Math.min(255, rgb.r + 40)}, ${Math.max(0, rgb.g - 20)}, ${Math.min(255, rgb.b + 40)}, 0.14)`);
+      const tActive = document.getElementById('telemetryActiveText');
+      const tReadout = document.getElementById('telemetryReadout');
+      if (tActive && tReadout) {
+        const ok = hexToOklch(up);
+        const wcag = getContrastRatio(up, '#0B0B0D');
+        const friendly = getNearestColorName(up);
+        tActive.innerHTML = `ACTIVE // <strong>${up}</strong> (${friendly})`;
+        if (ok) {
+          tReadout.textContent = `OKLCH ${ok.L.toFixed(3)} · ${ok.C.toFixed(3)} · ${Math.round(ok.h)}°  |  WCAG ${wcag.badge} (${wcag.ratio}:1)`;
+        }
+      }
+    }
+
+
+    function formatPaletteCode(palette, format) {
+      if (!palette || !palette.colors) return '';
+      if (format === 'css') {
+        const lines = palette.colors.map((c) => `  --color-${c.name}: ${c.hex};`);
+        return `:root {\n${lines.join('\n')}\n}`;
+      }
+      if (format === 'scss') {
+        return palette.colors.map((c) => `$color-${c.name}: ${c.hex};`).join('\n');
+      }
+      if (format === 'svg') {
+        const w = Math.max(480, palette.colors.length * 110 + 40);
+        const rects = palette.colors.map((c, i) => {
+          const x = 20 + i * 110;
+          return `  <rect x="${x}" y="52" width="96" height="96" rx="10" fill="${c.hex}"/>\n  <text x="${x}" y="168" fill="#F4F4F6" font-family="monospace" font-size="12">${c.hex}</text>\n  <text x="${x}" y="184" fill="#9898A6" font-family="sans-serif" font-size="10">${c.role || c.name}</text>`;
+        }).join('\n');
+        return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="210" viewBox="0 0 ${w} 210">\n  <rect width="${w}" height="210" rx="14" fill="#09090B"/>\n  <text x="20" y="34" fill="#F4F4F6" font-family="sans-serif" font-size="16" font-weight="600">${palette.name || 'Chroma Palette'}</text>\n${rects}\n</svg>`;
+      }
+      if (format === 'tailwind') {
+        const entries = palette.colors.map((c) => `        '${c.name}': '${c.hex}',`);
+        return `module.exports = {\n  theme: {\n    extend: {\n      colors: {\n${entries.join('\n')}\n      }\n    }\n  }\n};`;
+      }
+      return JSON.stringify(palette, null, 2);
+    }
+
+    function openExportModal(palette) {
+      activePalette = palette;
+      activeFormat = 'css';
+      document.getElementById('exportModalTitle').textContent = `Export · ${palette.name}`;
+      exportTabs.querySelectorAll('.export-tab').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.format === 'css');
+      });
+      exportCode.textContent = formatPaletteCode(palette, 'css');
+      exportModal.classList.add('open');
+    }
+
+    function downloadPalettePng(palette) {
+      if (!palette || !palette.colors.length) return;
+      const count = palette.colors.length;
+      const cardW = Math.max(640, count * 130 + 64);
+      const cardH = 340;
+      const canvas = document.createElement('canvas');
+      canvas.width = cardW;
+      canvas.height = cardH;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = '#09090B';
+      ctx.fillRect(0, 0, cardW, cardH);
+
+      ctx.strokeStyle = '#262632';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(12, 12, cardW - 24, cardH - 24);
+
+      ctx.fillStyle = '#F4F4F6';
+      ctx.font = '600 20px Inter, system-ui, sans-serif';
+      ctx.fillText(palette.name || 'Chroma Analyst Palette', 32, 52);
+
+      ctx.fillStyle = '#9898A6';
+      ctx.font = '400 13px Inter, system-ui, sans-serif';
+      ctx.fillText('Generated by Chroma Analyst · CIELAB & OKLCH Engine', 32, 74);
+
+      const gap = 14;
+      const totalAvail = cardW - 64 - gap * (count - 1);
+      const swW = totalAvail / count;
+      const swY = 100;
+      const swH = 165;
+
+      palette.colors.forEach((c, i) => {
+        const x = 32 + i * (swW + gap);
+        ctx.fillStyle = c.hex;
+        ctx.beginPath();
+        ctx.roundRect(x, swY, swW, swH, 10);
+        ctx.fill();
+
+        ctx.fillStyle = '#F4F4F6';
+        ctx.font = '600 13px ui-monospace, monospace';
+        ctx.fillText(c.hex, x, swY + swH + 26);
+
+        ctx.fillStyle = '#9898A6';
+        ctx.font = '400 12px Inter, system-ui, sans-serif';
+        ctx.fillText(c.role || c.name, x, swY + swH + 46);
+      });
+
+      const link = document.createElement('a');
+      link.download = `${(palette.name || 'palette').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+      showToast('PNG card downloaded');
+    }
+
+    function renderUserMessage(text, imageUrl) {
+      const msg = document.createElement('div');
+      msg.className = 'message user';
+      const bubble = document.createElement('div');
+      bubble.className = 'bubble';
+
+      if (imageUrl) {
+        const img = document.createElement('img');
+        img.src = imageUrl;
+        img.alt = 'Uploaded color reference';
+        img.className = 'user-image-thumb';
+        bubble.appendChild(img);
+      }
+
+      if (text) {
+        const p = document.createElement('div');
+        p.className = 'msg-text';
+        p.textContent = text;
+        bubble.appendChild(p);
+      }
+
+      msg.appendChild(bubble);
+      chatFeed.appendChild(msg);
+      chatFeed.scrollTop = chatFeed.scrollHeight;
+    }
+
+    function renderBotMessage(reply) {
+      const msg = document.createElement('div');
+      msg.className = 'message bot';
+      const bubble = document.createElement('div');
+      bubble.className = 'bubble';
+
+      if (reply.heroColor) {
+        const hc = reply.heroColor;
+        const onDark = getContrastRatio(hc.hex, '#09090B').ratio;
+        const onLight = getContrastRatio(hc.hex, '#FFFFFF').ratio;
+        const fg = onLight > onDark ? '#FFFFFF' : '#09090B';
+        const pillBg = onLight > onDark ? 'rgba(255,255,255,0.18)' : 'rgba(9,9,11,0.14)';
+
+        bubble.style.borderColor = `${hc.hex}55`;
+        const hero = document.createElement('div');
+        hero.className = 'color-hero';
+        hero.style.background = `linear-gradient(135deg, ${hc.hex} 0%, ${hc.hex}DD 100%)`;
+        hero.style.color = fg;
+        hero.title = `Click to copy ${hc.hex}`;
+
+        const left = document.createElement('div');
+        left.className = 'color-hero-left';
+        const hexEl = document.createElement('div');
+        hexEl.className = 'color-hero-hex';
+        hexEl.textContent = `${getNearestColorName(hc.hex)} · ${hc.hex}`;
+        const subEl = document.createElement('div');
+        subEl.className = 'color-hero-sub';
+        subEl.textContent = hc.sub;
+        left.appendChild(hexEl);
+        left.appendChild(subEl);
+
+        const badge = document.createElement('span');
+        badge.className = 'color-hero-badge';
+        badge.style.backgroundColor = pillBg;
+        badge.textContent = hc.badge;
+
+        hero.appendChild(left);
+        hero.appendChild(badge);
+        hero.addEventListener('click', () => copyToClipboard(hc.hex, `Copied ${hc.hex}!`));
+        bubble.appendChild(hero);
+      }
+
+      if (reply.title) {
+        const title = document.createElement('div');
+        title.className = 'msg-title';
+        title.textContent = reply.title;
+        bubble.appendChild(title);
+      }
+
+      if (reply.text) {
+        const body = document.createElement('div');
+        body.className = 'msg-text';
+        body.textContent = reply.text;
+        bubble.appendChild(body);
+      }
+
+      if (reply.contrastPair) {
+        let fg = reply.contrastPair.fg;
+        let bg = reply.contrastPair.bg;
+        const box = document.createElement('div');
+        box.className = 'contrast-preview';
+
+        const sample = document.createElement('span');
+        sample.className = 'contrast-sample';
+
+        const controls = document.createElement('div');
+        controls.className = 'contrast-controls';
+
+        const badge = document.createElement('span');
+        badge.className = 'contrast-badge';
+
+        const swapBtn = document.createElement('button');
+        swapBtn.type = 'button';
+        swapBtn.className = 'contrast-swap-btn';
+        swapBtn.textContent = 'Swap FG/BG';
+
+        const updateContrastBox = () => {
+          const c = getContrastRatio(fg, bg);
+          box.style.backgroundColor = bg;
+          box.style.color = fg;
+          sample.textContent = `Aa Bb Cc · ${fg} on ${bg}`;
+          badge.textContent = `${c.ratio}:1 · ${c.badge}`;
+        };
+
+        swapBtn.addEventListener('click', () => {
+          [fg, bg] = [bg, fg];
+          updateContrastBox();
+        });
+
+        updateContrastBox();
+        controls.appendChild(badge);
+        controls.appendChild(swapBtn);
+        box.appendChild(sample);
+        box.appendChild(controls);
+        bubble.appendChild(box);
+      }
+
+      let swatchGridEl = null;
+      let activeVisionMode = 'normal';
+      let applyUiVision = null;
+      let applyGradVision = null;
+
+      if (reply.uiPreview) {
+        const t = { ...reply.uiPreview.tokens };
+        const card = document.createElement('div');
+        card.className = 'ui-mini-preview';
+        card.style.backgroundColor = t['bg-primary'];
+        card.style.border = `1px solid ${t.border}`;
+
+        const inner = document.createElement('div');
+        inner.style.backgroundColor = t['bg-surface'];
+        inner.style.border = `1px solid ${t.border}`;
+        inner.style.borderRadius = '10px';
+        inner.style.padding = '14px';
+        inner.style.display = 'flex';
+        inner.style.flexDirection = 'column';
+        inner.style.gap = '8px';
+
+        const hdr = document.createElement('div');
+        hdr.className = 'ui-mini-header';
+
+        const hTitle = document.createElement('strong');
+        hTitle.style.color = t['text-primary'];
+        hTitle.style.fontSize = '13px';
+        hTitle.textContent = reply.uiPreview.title;
+
+        const badge = document.createElement('span');
+        badge.className = 'ui-mini-badge';
+
+        hdr.appendChild(hTitle);
+        hdr.appendChild(badge);
+
+        const sub = document.createElement('div');
+        sub.style.color = t['text-muted'];
+        sub.style.fontSize = '12px';
+        sub.textContent = reply.uiPreview.subtitle;
+
+        const cta = document.createElement('button');
+        cta.type = 'button';
+        cta.className = 'ui-mini-cta';
+        cta.style.color = '#09090B';
+        cta.textContent = reply.uiPreview.cta;
+        cta.addEventListener('click', () => copyToClipboard(t.accent, `Copied ${t.accent}`));
+
+        inner.appendChild(hdr);
+        inner.appendChild(sub);
+        inner.appendChild(cta);
+        card.appendChild(inner);
+        bubble.appendChild(card);
+
+        const ok = hexToOklch(t.accent) || { L: 0.72, C: 0.15, h: 160 };
+        let curH = Math.round(ok.h);
+        let curL = Math.round(ok.L * 100);
+
+        const tweakBar = document.createElement('div');
+        tweakBar.className = 'ui-tweak-bar';
+
+        const makeSlider = (label, min, max, val, suffix) => {
+          const wrap = document.createElement('div');
+          wrap.className = 'tweak-control';
+          const lbl = document.createElement('div');
+          lbl.className = 'tweak-label';
+          lbl.innerHTML = `<span>${label}</span><span class="val-out">${val}${suffix}</span>`;
+          const input = document.createElement('input');
+          input.type = 'range';
+          input.className = 'tweak-slider';
+          input.min = min;
+          input.max = max;
+          input.value = val;
+          wrap.appendChild(lbl);
+          wrap.appendChild(input);
+          return { wrap, input, out: lbl.querySelector('.val-out') };
+        };
+
+        const hueCtrl = makeSlider('Accent Hue (OKLCH)', 0, 360, curH, '°');
+        const lightCtrl = makeSlider('Accent Lightness', 45, 92, curL, '%');
+        tweakBar.appendChild(hueCtrl.wrap);
+        tweakBar.appendChild(lightCtrl.wrap);
+        bubble.appendChild(tweakBar);
+
+        const simCol = (hex) => (activeVisionMode === 'normal' ? hex : simulateColorBlindness(hex, activeVisionMode).hex);
+
+        const applyAccentUpdate = () => {
+          const newAccent = oklchToHex(curL / 100, Math.max(ok.C, 0.14), curH);
+          t.accent = newAccent;
+          const visAccent = simCol(newAccent);
+          const visPrimary = simCol(t['bg-primary']);
+          const visSurface = simCol(t['bg-surface']);
+          const visBorder = simCol(t.border);
+          const visText = simCol(t['text-primary']);
+          const visMuted = simCol(t['text-muted']);
+
+          card.style.backgroundColor = visPrimary;
+          card.style.border = `1px solid ${visBorder}`;
+          inner.style.backgroundColor = visSurface;
+          inner.style.border = `1px solid ${visBorder}`;
+          hTitle.style.color = visText;
+          sub.style.color = visMuted;
+
+          const cr = getContrastRatio(visAccent, visSurface);
+          badge.style.backgroundColor = `${visAccent}22`;
+          badge.style.color = visAccent;
+          badge.style.border = `1px solid ${visAccent}55`;
+          badge.textContent = `${cr.badge} · ${cr.ratio}:1`;
+          cta.style.backgroundColor = visAccent;
+
+          if (reply.palette && reply.palette.colors) {
+            const accentEntry = reply.palette.colors.find((c) => c.name === 'accent');
+            if (accentEntry) accentEntry.hex = newAccent;
+          }
+          if (swatchGridEl) {
+            const accentChip = swatchGridEl.querySelector('[data-role="accent"]');
+            if (accentChip) {
+              accentChip.dataset.hex = newAccent;
+              accentChip.querySelector('.swatch-dot').style.backgroundColor = newAccent;
+              accentChip.querySelector('.swatch-hex').textContent = newAccent;
+            }
+          }
+        };
+
+        applyUiVision = applyAccentUpdate;
+        applyAccentUpdate();
+
+        hueCtrl.input.addEventListener('input', () => {
+          curH = Number(hueCtrl.input.value);
+          hueCtrl.out.textContent = `${curH}°`;
+          applyUiVision = applyAccentUpdate;
+        applyAccentUpdate();
+        });
+
+        lightCtrl.input.addEventListener('input', () => {
+          curL = Number(lightCtrl.input.value);
+          lightCtrl.out.textContent = `${curL}%`;
+          applyUiVision = applyAccentUpdate;
+        applyAccentUpdate();
+        });
+      }
+
+      if (reply.helpCards && reply.helpCards.length) {
+        const hg = document.createElement('div');
+        hg.className = 'help-grid';
+        reply.helpCards.forEach((hc) => {
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className = 'help-card';
+          card.innerHTML = `<div class="help-card-top"><span class="help-cmd-badge" style="background:${hc.accent}22;color:${hc.accent};border:1px solid ${hc.accent}55">${hc.name}</span><span style="font-size:11px;color:var(--text-muted)">→</span></div><div class="help-card-desc"></div><div class="help-card-usage"></div>`;
+          card.querySelector('.help-card-desc').textContent = hc.summary;
+          card.querySelector('.help-card-usage').textContent = hc.usage;
+          card.addEventListener('click', () => submitPrompt(`help ${hc.name}`));
+          hg.appendChild(card);
+        });
+        bubble.appendChild(hg);
+      }
+
+      if (reply.helpDetail) {
+        const hd = document.createElement('div');
+        hd.className = 'help-detail-box';
+        hd.innerHTML = `<div class="help-detail-row"><span class="help-detail-label">Usage Syntax</span><span class="help-detail-code"></span></div><div class="help-detail-row"><span class="help-detail-label">Aliases</span><span style="font-size:12px;color:var(--text-primary)" class="hd-aliases"></span></div>`;
+        hd.querySelector('.help-detail-code').textContent = reply.helpDetail.usage;
+        hd.querySelector('.hd-aliases').textContent = reply.helpDetail.aliases;
+        bubble.appendChild(hd);
+      }
+
+      if (reply.comparePair) {
+        const cp = reply.comparePair;
+        const cCard = document.createElement('div');
+        cCard.className = 'compare-card';
+        const c1Rgb = hexToRgb(cp.c1);
+        const c2Rgb = hexToRgb(cp.c2);
+        const text1 = c1Rgb && (c1Rgb.r * 0.299 + c1Rgb.g * 0.587 + c1Rgb.b * 0.114) > 150 ? '#111115' : '#F4F4F6';
+        const text2 = c2Rgb && (c2Rgb.r * 0.299 + c2Rgb.g * 0.587 + c2Rgb.b * 0.114) > 150 ? '#111115' : '#F4F4F6';
+        cCard.innerHTML = `
+          <div class="compare-swatches">
+            <div class="compare-swatch-pane" data-hex="${cp.c1}" style="background:${cp.c1};color:${text1}">
+              <span>${cp.name1}</span>
+              <span style="font-family:monospace;font-size:11px;opacity:0.88">${cp.c1}</span>
+            </div>
+            <div class="compare-vs-badge">ΔE ${cp.de}</div>
+            <div class="compare-swatch-pane" data-hex="${cp.c2}" style="background:${cp.c2};color:${text2}">
+              <span>${cp.name2}</span>
+              <span style="font-family:monospace;font-size:11px;opacity:0.88">${cp.c2}</span>
+            </div>
+          </div>
+          <div class="compare-delta-grid">
+            <div class="compare-delta-item"><span class="compare-delta-label">Distance</span><span class="compare-delta-val">${cp.deLabel}</span></div>
+            <div class="compare-delta-item"><span class="compare-delta-label">OKLCH Shift</span><span class="compare-delta-val">ΔL ${cp.dL} · ΔC ${cp.dC} · ΔH ${cp.dH}</span></div>
+            <div class="compare-delta-item"><span class="compare-delta-label">WCAG Contrast</span><span class="compare-delta-val">${cp.contrast.ratio}:1 (${cp.contrast.badge})</span></div>
+          </div>
+        `;
+        cCard.querySelectorAll('.compare-swatch-pane').forEach((pane) => {
+          pane.addEventListener('click', () => copyToClipboard(pane.dataset.hex, `Copied ${pane.dataset.hex}!`));
+        });
+        bubble.appendChild(cCard);
+      }
+
+      if (reply.outfits && reply.outfits.length) {
+        const og = document.createElement('div');
+        og.className = 'outfit-grid';
+        reply.outfits.forEach((o) => {
+          const card = document.createElement('div');
+          card.className = 'outfit-card';
+          const ot = document.createElement('div');
+          ot.className = 'outfit-title';
+          ot.textContent = o.style;
+          const list = document.createElement('div');
+          list.className = 'outfit-pieces';
+          o.pieces.forEach((pc) => {
+            const row = document.createElement('button');
+            row.type = 'button';
+            row.className = 'outfit-piece';
+            row.innerHTML = `<span class="outfit-piece-left"><span class="outfit-dot" style="background:${pc.hex}"></span><span>${pc.role} · ${getNearestColorName(pc.hex)}</span></span><span style="font-family:monospace;color:var(--text-muted);font-size:10px">${pc.hex}</span>`;
+            row.addEventListener('click', () => copyToClipboard(pc.hex, `Copied ${pc.role} (${pc.hex})!`));
+            list.appendChild(row);
+          });
+          card.appendChild(ot);
+          card.appendChild(list);
+          og.appendChild(card);
+        });
+        bubble.appendChild(og);
+      }
+
+      if (reply.gradientData) {
+        const gd = { ...reply.gradientData, type: 'linear' };
+        const box = document.createElement('div');
+        box.className = 'gradient-box';
+
+        const ctrls = document.createElement('div');
+        ctrls.className = 'gradient-controls';
+
+        const tabs = document.createElement('div');
+        tabs.className = 'mode-tabs';
+        ['linear', 'radial', 'mesh'].forEach((gt, idx) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = `mode-tab${idx === 0 ? ' active' : ''}`;
+          b.textContent = gt.charAt(0).toUpperCase() + gt.slice(1);
+          b.addEventListener('click', () => {
+            gd.type = gt;
+            tabs.querySelectorAll('.mode-tab').forEach((x) => x.classList.remove('active'));
+            b.classList.add('active');
+            angleWrap.style.display = gt === 'linear' ? 'flex' : 'none';
+            updateGrad();
+          });
+          tabs.appendChild(b);
+        });
+
+        const angleWrap = document.createElement('div');
+        angleWrap.className = 'tweak-control';
+        angleWrap.innerHTML = `<div class="tweak-label"><span>Angle</span><span class="g-ang-val">${gd.angle}°</span></div>`;
+        const angleInput = document.createElement('input');
+        angleInput.type = 'range';
+        angleInput.className = 'tweak-slider';
+        angleInput.min = 0;
+        angleInput.max = 360;
+        angleInput.value = gd.angle;
+        angleWrap.appendChild(angleInput);
+
+        const cssOut = document.createElement('pre');
+        cssOut.className = 'gradient-css-code';
+
+        const copyCssBtn = document.createElement('button');
+        copyCssBtn.type = 'button';
+        copyCssBtn.className = 'btn-primary';
+        copyCssBtn.textContent = 'Copy Gradient CSS';
+
+        const updateGrad = () => {
+          const simG = (hex) => (activeVisionMode === 'normal' ? hex : simulateColorBlindness(hex, activeVisionMode).hex);
+          const vc1 = simG(gd.c1);
+          const vc2 = simG(gd.c2);
+          const vc3 = simG(gd.c3);
+          let visBg = '';
+          let rawBg = '';
+          if (gd.type === 'linear') {
+            visBg = `linear-gradient(${gd.angle}deg, ${vc1}, ${vc2})`;
+            rawBg = `linear-gradient(${gd.angle}deg, ${gd.c1}, ${gd.c2})`;
+          } else if (gd.type === 'radial') {
+            visBg = `radial-gradient(circle at 30% 30%, ${vc1}, ${vc2}, ${vc3})`;
+            rawBg = `radial-gradient(circle at 30% 30%, ${gd.c1}, ${gd.c2}, ${gd.c3})`;
+          } else {
+            visBg = `radial-gradient(at 20% 25%, ${vc1} 0px, transparent 55%), radial-gradient(at 80% 30%, ${vc2} 0px, transparent 55%), radial-gradient(at 50% 85%, ${vc3} 0px, transparent 60%), #09090B`;
+            rawBg = `radial-gradient(at 20% 25%, ${gd.c1} 0px, transparent 55%), radial-gradient(at 80% 30%, ${gd.c2} 0px, transparent 55%), radial-gradient(at 50% 85%, ${gd.c3} 0px, transparent 60%), #09090B`;
+          }
+          box.style.background = visBg;
+          cssOut.textContent = `background: ${rawBg};`;
+        };
+        applyGradVision = updateGrad;
+
+        angleInput.addEventListener('input', () => {
+          gd.angle = Number(angleInput.value);
+          angleWrap.querySelector('.g-ang-val').textContent = `${gd.angle}°`;
+          updateGrad();
+        });
+
+        copyCssBtn.addEventListener('click', () => copyToClipboard(cssOut.textContent, 'Gradient CSS copied!'));
+
+        updateGrad();
+        ctrls.appendChild(tabs);
+        ctrls.appendChild(angleWrap);
+        ctrls.appendChild(cssOut);
+        ctrls.appendChild(copyCssBtn);
+        bubble.appendChild(box);
+        bubble.appendChild(ctrls);
+      }
+
+      if (reply.photoLabUrl) {
+        const lab = document.createElement('div');
+        lab.className = 'photo-lab-card';
+        lab.innerHTML = `<div class="studio-card-title">Photo Vision Split-View &amp; Text-on-Image Checker</div>`;
+
+        const stage = document.createElement('div');
+        stage.className = 'photo-lab-stage';
+        const cvs = document.createElement('canvas');
+        cvs.className = 'photo-lab-canvas';
+        const overlay = document.createElement('div');
+        overlay.className = 'photo-scrim-overlay';
+        const sampleText = document.createElement('div');
+        sampleText.className = 'photo-scrim-sample';
+        sampleText.textContent = 'Sample Headline Text';
+        const sampleBadge = document.createElement('span');
+        sampleBadge.className = 'photo-scrim-badge';
+        overlay.appendChild(sampleText);
+        overlay.appendChild(sampleBadge);
+        stage.appendChild(cvs);
+        stage.appendChild(overlay);
+
+        const cvdModes = document.createElement('div');
+        cvdModes.className = 'cvd-bar';
+        cvdModes.innerHTML = '<span class="cvd-label">Split Simulation:</span>';
+        let simMode = 'deuteranopia';
+        let splitPct = 50;
+        let textCol = '#FFFFFF';
+        let scrimAlpha = 0.35;
+        let avgBgHex = '#444444';
+
+        const imgObj = new Image();
+        const renderPhotoCanvas = () => {
+          if (!imgObj.complete || !imgObj.naturalWidth) return;
+          const maxW = 420;
+          const sc = Math.min(1, maxW / imgObj.naturalWidth);
+          const w = Math.max(1, Math.round(imgObj.naturalWidth * sc));
+          const h = Math.max(1, Math.round(imgObj.naturalHeight * sc));
+          cvs.width = w;
+          cvs.height = h;
+          const ctx = cvs.getContext('2d');
+          ctx.drawImage(imgObj, 0, 0, w, h);
+
+          const imgData = ctx.getImageData(0, 0, w, h);
+          const d = imgData.data;
+          const splitX = Math.round((splitPct / 100) * w);
+
+          let rSum = 0, gSum = 0, bSum = 0, pxCount = 0;
+          for (let y = 0; y < h; y++) {
+            for (let x = 0; x < w; x++) {
+              const i = (y * w + x) * 4;
+              rSum += d[i]; gSum += d[i + 1]; bSum += d[i + 2]; pxCount++;
+              if (x >= splitX && simMode !== 'normal') {
+                const sim = simulateColorBlindness(rgbToHex(d[i], d[i + 1], d[i + 2]), simMode);
+                const sRgb = hexToRgb(sim.hex);
+                d[i] = sRgb.r; d[i + 1] = sRgb.g; d[i + 2] = sRgb.b;
+              }
+            }
+          }
+          ctx.putImageData(imgData, 0, 0);
+
+          if (splitPct > 0 && splitPct < 100 && simMode !== 'normal') {
+            ctx.strokeStyle = '#FFFFFF';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(splitX, 0);
+            ctx.lineTo(splitX, h);
+            ctx.stroke();
+          }
+
+          if (pxCount > 0) {
+            const ar = Math.round((rSum / pxCount) * (1 - scrimAlpha));
+            const ag = Math.round((gSum / pxCount) * (1 - scrimAlpha));
+            const ab = Math.round((bSum / pxCount) * (1 - scrimAlpha));
+            avgBgHex = rgbToHex(ar, ag, ab);
+          }
+          overlay.style.backgroundColor = `rgba(0, 0, 0, ${scrimAlpha})`;
+          overlay.style.color = textCol;
+          const cr = getContrastRatio(textCol, avgBgHex);
+          sampleBadge.textContent = `Est. ${cr.ratio}:1 · ${cr.badge}`;
+        };
+
+        imgObj.onload = renderPhotoCanvas;
+        imgObj.src = reply.photoLabUrl;
+
+        ['normal', 'protanopia', 'deuteranopia', 'tritanopia'].forEach((m) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = `cvd-pill${m === simMode ? ' active' : ''}`;
+          b.textContent = m.charAt(0).toUpperCase() + m.slice(1);
+          b.addEventListener('click', () => {
+            simMode = m;
+            cvdModes.querySelectorAll('.cvd-pill').forEach((x) => x.classList.remove('active'));
+            b.classList.add('active');
+            renderPhotoCanvas();
+          });
+          cvdModes.appendChild(b);
+        });
+
+        const splitSlider = document.createElement('input');
+        splitSlider.type = 'range';
+        splitSlider.className = 'tweak-slider';
+        splitSlider.min = 0; splitSlider.max = 100; splitSlider.value = splitPct;
+        splitSlider.title = 'Drag split line (Left: Original, Right: Simulated)';
+        splitSlider.addEventListener('input', () => { splitPct = Number(splitSlider.value); renderPhotoCanvas(); });
+
+        const scrimRow = document.createElement('div');
+        scrimRow.style.display = 'flex';
+        scrimRow.style.alignItems = 'center';
+        scrimRow.style.gap = '8px';
+        scrimRow.style.flexWrap = 'wrap';
+        const toggleTextBtn = document.createElement('button');
+        toggleTextBtn.type = 'button';
+        toggleTextBtn.className = 'btn-secondary';
+        toggleTextBtn.textContent = 'Text: White / Dark';
+        toggleTextBtn.addEventListener('click', () => {
+          textCol = textCol === '#FFFFFF' ? '#09090B' : '#FFFFFF';
+          renderPhotoCanvas();
+        });
+        const scrimSlider = document.createElement('input');
+        scrimSlider.type = 'range';
+        scrimSlider.className = 'tweak-slider';
+        scrimSlider.style.flex = '1';
+        scrimSlider.min = 0; scrimSlider.max = 80; scrimSlider.value = 35;
+        scrimSlider.title = 'Dark overlay scrim %';
+        scrimSlider.addEventListener('input', () => { scrimAlpha = Number(scrimSlider.value) / 100; renderPhotoCanvas(); });
+        scrimRow.appendChild(toggleTextBtn);
+        scrimRow.appendChild(scrimSlider);
+
+        lab.appendChild(stage);
+        lab.appendChild(cvdModes);
+        lab.appendChild(splitSlider);
+        lab.appendChild(scrimRow);
+        bubble.appendChild(lab);
+      }
+
+      if (reply.metrics && reply.metrics.length) {
+        const grid = document.createElement('div');
+        grid.className = 'metrics-grid';
+        for (const m of reply.metrics) {
+          const chip = document.createElement('div');
+          chip.className = 'metric-chip';
+          chip.innerHTML = `<span class="metric-label"></span><span class="metric-value"></span>`;
+          chip.querySelector('.metric-label').textContent = m.label;
+          chip.querySelector('.metric-value').textContent = m.value;
+          grid.appendChild(chip);
+        }
+        bubble.appendChild(grid);
+      }
+
+      if (reply.swatches && reply.swatches.length) {
+        let currentSwatches = reply.swatches;
+
+        if (reply.harmonySets) {
+          const hBar = document.createElement('div');
+          hBar.className = 'cvd-bar';
+          const hLbl = document.createElement('span');
+          hLbl.className = 'cvd-label';
+          hLbl.textContent = 'Harmony:';
+          hBar.appendChild(hLbl);
+
+          Object.keys(reply.harmonySets).forEach((hName, idx) => {
+            const hp = document.createElement('button');
+            hp.type = 'button';
+            hp.className = `cvd-pill${idx === 0 ? ' active' : ''}`;
+            hp.textContent = hName;
+            hp.addEventListener('click', () => {
+              hBar.querySelectorAll('.cvd-pill').forEach((p) => p.classList.remove('active'));
+              hp.classList.add('active');
+              currentSwatches = reply.harmonySets[hName];
+              renderSwatches(activeVisionMode);
+            });
+            hBar.appendChild(hp);
+          });
+          bubble.appendChild(hBar);
+        }
+
+        const cvdBar = document.createElement('div');
+        cvdBar.className = 'cvd-bar';
+        const cvdLbl = document.createElement('span');
+        cvdLbl.className = 'cvd-label';
+        cvdLbl.textContent = 'Vision:';
+        cvdBar.appendChild(cvdLbl);
+
+        const modes = [
+          { id: 'normal', label: 'Normal' },
+          { id: 'protanopia', label: 'Protanopia' },
+          { id: 'deuteranopia', label: 'Deuteranopia' },
+          { id: 'tritanopia', label: 'Tritanopia' }
+        ];
+
+        const grid = document.createElement('div');
+        grid.className = 'swatch-grid';
+        swatchGridEl = grid;
+
+        const renderSwatches = (mode) => {
+          grid.innerHTML = '';
+          for (const s of currentSwatches) {
+            const displayHex = mode === 'normal' ? s.hex : simulateColorBlindness(s.hex, mode).hex;
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'swatch-chip';
+            btn.dataset.role = s.label || '';
+            btn.dataset.hex = displayHex;
+            btn.title = `Copy ${displayHex}`;
+
+            const dot = document.createElement('span');
+            dot.className = 'swatch-dot';
+            dot.style.backgroundColor = displayHex;
+
+            const nameSpan = document.createElement('span');
+            nameSpan.className = 'swatch-hex';
+            nameSpan.style.fontFamily = 'inherit';
+            nameSpan.textContent = getNearestColorName(displayHex);
+
+            const hexSpan = document.createElement('span');
+            hexSpan.className = 'swatch-role';
+            hexSpan.style.fontFamily = 'ui-monospace, SFMono-Regular, Menlo, monospace';
+            hexSpan.textContent = s.label ? `${displayHex} · ${s.label}` : displayHex;
+
+            const meta = document.createElement('div');
+            meta.className = 'swatch-meta';
+            meta.appendChild(nameSpan);
+            meta.appendChild(hexSpan);
+
+            btn.appendChild(dot);
+            btn.appendChild(meta);
+
+            btn.addEventListener('click', () => {
+              if (reply.swatchAction === 'analyzeSkin') {
+                submitPrompt(`Analyze skin tone ${s.hex}`);
+              } else {
+                copyToClipboard(btn.dataset.hex, `Copied ${btn.dataset.hex}!`);
+              }
+            });
+            grid.appendChild(btn);
+          }
+        };
+
+        modes.forEach((m, idx) => {
+          const pill = document.createElement('button');
+          pill.type = 'button';
+          pill.className = `cvd-pill${idx === 0 ? ' active' : ''}`;
+          pill.textContent = m.label;
+          pill.addEventListener('click', () => {
+            cvdBar.querySelectorAll('.cvd-pill').forEach((p) => p.classList.remove('active'));
+            pill.classList.add('active');
+            activeVisionMode = m.id;
+            renderSwatches(m.id);
+            if (applyUiVision) applyUiVision();
+            if (applyGradVision) applyGradVision();
+          });
+          cvdBar.appendChild(pill);
+        });
+
+        renderSwatches('normal');
+        bubble.appendChild(cvdBar);
+        bubble.appendChild(grid);
+      }
+
+      if (reply.everydayColors && reply.everydayColors.length) {
+        const ev = document.createElement('div');
+        ev.className = 'everyday-section';
+        const evTitle = document.createElement('div');
+        evTitle.className = 'everyday-title';
+        evTitle.textContent = 'Easy Everyday Colors That Look Great on You';
+        const pills = document.createElement('div');
+        pills.className = 'everyday-pills';
+        reply.everydayColors.forEach((ec) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'everyday-pill';
+          btn.title = `Copy ${ec.hex}`;
+          const dot = document.createElement('span');
+          dot.className = 'everyday-dot';
+          dot.style.backgroundColor = ec.hex;
+          const lbl = document.createElement('span');
+          lbl.textContent = ec.name;
+          btn.appendChild(dot);
+          btn.appendChild(lbl);
+          btn.addEventListener('click', () => copyToClipboard(ec.hex, `Copied ${ec.name} (${ec.hex})!`));
+          pills.appendChild(btn);
+        });
+        ev.appendChild(evTitle);
+        ev.appendChild(pills);
+        bubble.appendChild(ev);
+      }
+
+      if (reply.shades && reply.shades.length) {
+        const wrap = document.createElement('div');
+        wrap.className = 'shade-ramp-wrap';
+        const lbl = document.createElement('div');
+        lbl.className = 'shade-ramp-label';
+        lbl.textContent = 'OKLCH Tints & Shades (click to copy)';
+        const ramp = document.createElement('div');
+        ramp.className = 'shade-ramp';
+        reply.shades.forEach((shItem) => {
+          const seg = document.createElement('button');
+          seg.type = 'button';
+          seg.className = 'shade-seg';
+          seg.style.backgroundColor = shItem.hex;
+          seg.title = `${shItem.hex} · ${shItem.label}`;
+          seg.addEventListener('click', () => copyToClipboard(shItem.hex, `Copied ${shItem.hex}!`));
+          ramp.appendChild(seg);
+        });
+        wrap.appendChild(lbl);
+        wrap.appendChild(ramp);
+        bubble.appendChild(wrap);
+      }
+
+      if (reply.palette) {
+        const actions = document.createElement('div');
+        actions.className = 'bubble-actions';
+
+        const saveBtn = document.createElement('button');
+        saveBtn.type = 'button';
+        saveBtn.className = 'btn-secondary';
+        saveBtn.textContent = 'Save Palette';
+        saveBtn.addEventListener('click', () => savePaletteItem(reply.palette));
+
+        const exportBtn = document.createElement('button');
+        exportBtn.type = 'button';
+        exportBtn.className = 'btn-secondary';
+        exportBtn.textContent = 'Export Palette';
+        exportBtn.addEventListener('click', () => openExportModal(reply.palette));
+
+        actions.appendChild(saveBtn);
+        actions.appendChild(exportBtn);
+        bubble.appendChild(actions);
+      }
+
+      if (reply.quickReplies && reply.quickReplies.length) {
+        const qr = document.createElement('div');
+        qr.className = 'quick-replies';
+        for (const label of reply.quickReplies) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'quick-chip';
+          btn.textContent = label;
+          btn.addEventListener('click', () => submitPrompt(label));
+          qr.appendChild(btn);
+        }
+        bubble.appendChild(qr);
+      }
+
+      msg.appendChild(bubble);
+      chatFeed.appendChild(msg);
+      chatFeed.scrollTop = chatFeed.scrollHeight;
+    }
+
+    function loadImageFile(file) {
+      if (!file || !file.type.startsWith('image/')) {
+        showToast('Please select a valid image file');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const dataUrl = e.target.result;
+        const img = new Image();
+        img.onload = () => {
+          pendingImage = { dataUrl, name: file.name, element: img };
+          uploadThumb.src = dataUrl;
+          uploadFileName.textContent = file.name;
+          uploadPreviewBar.classList.add('visible');
+          promptInput.focus();
+        };
+        img.src = dataUrl;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function clearPendingImage() {
+      pendingImage = null;
+      imageInput.value = '';
+      uploadPreviewBar.classList.remove('visible');
+    }
+
+    function submitPrompt(overrideText = null) {
+      const text = overrideText !== null ? overrideText : promptInput.value.trim();
+      if (!text && !pendingImage) return;
+      if (cmdAutocomplete) cmdAutocomplete.classList.remove('open');
+
+      let extractedPalette = null;
+      let imageUrl = null;
+
+      if (pendingImage) {
+        extractedPalette = extractDominantColors(pendingImage.element, 5);
+        imageUrl = pendingImage.dataUrl;
+      }
+
+      const userDisplay = text || 'Analyze uploaded image palette';
+      renderUserMessage(userDisplay, imageUrl);
+      chatHistory.push({ role: 'user', text: userDisplay });
+
+      if (overrideText === null) promptInput.value = '';
+      clearPendingImage();
+
+      if (text) lastCommandText = text;
+      const reply = processUserMessage(text, extractedPalette);
+      if (imageUrl) reply.photoLabUrl = imageUrl;
+      if (reply.heroColor && reply.heroColor.hex) {
+        addRecentColor(reply.heroColor.hex);
+        setPrismAccent(reply.heroColor.hex);
+      } else if (reply.swatches && reply.swatches[0] && reply.swatches[0].hex) {
+        setPrismAccent(reply.swatches[0].hex);
+      }
+      renderBotMessage(reply);
+      chatHistory.push({ role: 'bot', reply });
+      saveStorage(STORAGE_CHAT_KEY, chatHistory.slice(-30));
+    }
+
+    function showWelcomeMessage() {
+      renderBotMessage({
+        title: 'Welcome to Chroma Analyst',
+        text: 'Chat naturally or dive into color science: inspect any #HEX, rgb(), hsl(), or named color (like "pink"), check WCAG 2.1 contrast, extract dominant palettes via CIELAB K-Means++, or run a 3-step color season quiz.',
+        quickReplies: [
+          'Find my color season',
+          'Analyze pink',
+          'Dark monochrome UI + emerald'
+        ]
+      });
+    }
+
+    // Event Listeners
+    composerForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      submitPrompt();
+    });
+
+    uploadBtn.addEventListener('click', () => imageInput.click());
+    clearUploadBtn.addEventListener('click', clearPendingImage);
+
+    imageInput.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files[0]) {
+        loadImageFile(e.target.files[0]);
+      }
+    });
+
+    starterChips.addEventListener('click', (e) => {
+      const btn = e.target.closest('.starter-chip');
+      if (!btn) return;
+      if (btn.dataset.action === 'upload') {
+        imageInput.click();
+      } else if (btn.dataset.prompt) {
+        submitPrompt(btn.dataset.prompt);
+      }
+    });
+
+    // Desktop Sidebar Listeners
+    studioColorPicker.addEventListener('input', () => {
+      studioHexInput.value = studioColorPicker.value.toUpperCase();
+    });
+
+    studioHexInput.addEventListener('input', () => {
+      const norm = normalizeHex(studioHexInput.value);
+      if (norm) studioColorPicker.value = norm;
+    });
+
+    studioInspectBtn.addEventListener('click', () => {
+      const norm = normalizeHex(studioHexInput.value) || studioColorPicker.value.toUpperCase();
+      submitPrompt(`Analyze ${norm}`);
+    });
+
+    // Mode Tabs (HEX / RGB / Skin Tone)
+    const studioModeTabs = document.getElementById('studioModeTabs');
+    const modePanels = {
+      hex: document.getElementById('modePanelHex'),
+      rgb: document.getElementById('modePanelRgb'),
+      skin: document.getElementById('modePanelSkin')
+    };
+
+    studioModeTabs.addEventListener('click', (e) => {
+      const tab = e.target.closest('.mode-tab');
+      if (!tab) return;
+      const mode = tab.dataset.mode;
+      studioModeTabs.querySelectorAll('.mode-tab').forEach((t) => t.classList.toggle('active', t === tab));
+      Object.entries(modePanels).forEach(([k, el]) => el.classList.toggle('active', k === mode));
+    });
+
+    // RGB Sync & Analyze
+    const studioRgbWell = document.getElementById('studioRgbWell');
+    const rgbR = document.getElementById('rgbR');
+    const rgbG = document.getElementById('rgbG');
+    const rgbB = document.getElementById('rgbB');
+    const studioRgbInspectBtn = document.getElementById('studioRgbInspectBtn');
+
+    const syncRgbFromInputs = () => {
+      const r = Math.max(0, Math.min(255, Number(rgbR.value) || 0));
+      const g = Math.max(0, Math.min(255, Number(rgbG.value) || 0));
+      const b = Math.max(0, Math.min(255, Number(rgbB.value) || 0));
+      studioRgbWell.value = rgbToHex(r, g, b);
+    };
+
+    [rgbR, rgbG, rgbB].forEach((inp) => inp.addEventListener('input', syncRgbFromInputs));
+    studioRgbWell.addEventListener('input', () => {
+      const rgb = hexToRgb(studioRgbWell.value);
+      if (rgb) {
+        rgbR.value = rgb.r;
+        rgbG.value = rgb.g;
+        rgbB.value = rgb.b;
+      }
+    });
+
+    studioRgbInspectBtn.addEventListener('click', () => {
+      const r = Math.max(0, Math.min(255, Number(rgbR.value) || 0));
+      const g = Math.max(0, Math.min(255, Number(rgbG.value) || 0));
+      const b = Math.max(0, Math.min(255, Number(rgbB.value) || 0));
+      submitPrompt(`Analyze rgb(${r}, ${g}, ${b})`);
+    });
+
+    // Skin Tone Presets
+    const skinGrid = document.getElementById('skinGrid');
+    const skinSelectedName = document.getElementById('skinSelectedName');
+    const skinAnalyzeBtn = document.getElementById('skinAnalyzeBtn');
+    let selectedSkin = SKIN_TONE_PRESETS[5]; // Medium Golden default
+
+    SKIN_TONE_PRESETS.forEach((preset, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `skin-swatch${idx === 5 ? ' active' : ''}`;
+      btn.style.backgroundColor = preset.hex;
+      btn.title = `${preset.name} (${preset.depth} · ${preset.undertoneHint})`;
+      btn.addEventListener('click', () => {
+        selectedSkin = preset;
+        skinGrid.querySelectorAll('.skin-swatch').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        skinSelectedName.textContent = preset.name;
+        submitPrompt(`Analyze skin tone ${preset.hex}`);
+      });
+      skinGrid.appendChild(btn);
+    });
+    skinSelectedName.textContent = selectedSkin.name;
+
+    skinAnalyzeBtn.addEventListener('click', () => {
+      submitPrompt(`Analyze skin tone ${selectedSkin.hex}`);
+    });
+
+    labFgPicker.addEventListener('input', updateContrastLab);
+    labBgPicker.addEventListener('input', updateContrastLab);
+    labCheckBtn.addEventListener('click', () => {
+      submitPrompt(`Contrast ${labFgPicker.value.toUpperCase()} and ${labBgPicker.value.toUpperCase()}`);
+    });
+
+    // Drag and Drop
+    ['dragenter', 'dragover'].forEach((evt) => {
+      chatFeed.addEventListener(evt, (e) => {
+        e.preventDefault();
+        chatFeed.classList.add('drag-active');
+      });
+    });
+
+    ['dragleave', 'drop'].forEach((evt) => {
+      chatFeed.addEventListener(evt, (e) => {
+        e.preventDefault();
+        chatFeed.classList.remove('drag-active');
+      });
+    });
+
+    chatFeed.addEventListener('drop', (e) => {
+      const file = e.dataTransfer?.files?.[0];
+      if (file) loadImageFile(file);
+    });
+
+    // Export Modal
+    exportTabs.addEventListener('click', (e) => {
+      const tab = e.target.closest('.export-tab');
+      if (!tab || !activePalette) return;
+      activeFormat = tab.dataset.format;
+      exportTabs.querySelectorAll('.export-tab').forEach((b) => b.classList.toggle('active', b === tab));
+      exportCode.textContent = formatPaletteCode(activePalette, activeFormat);
+    });
+
+    copyExportBtn.addEventListener('click', () => {
+      if (exportCode.textContent) {
+        copyToClipboard(exportCode.textContent, `${activeFormat.toUpperCase()} copied!`);
+      }
+    });
+
+    downloadPngBtn.addEventListener('click', () => downloadPalettePng(activePalette));
+    closeModalBtn.addEventListener('click', () => exportModal.classList.remove('open'));
+    exportModal.addEventListener('click', (e) => {
+      if (e.target === exportModal) exportModal.classList.remove('open');
+    });
+
+    // Saved Palettes Modal (Mobile) & Clear Chat
+    savedPalettesBtn.addEventListener('click', () => {
+      renderSavedInto(savedList);
+      savedModal.classList.add('open');
+    });
+
+    closeSavedModalBtn.addEventListener('click', () => savedModal.classList.remove('open'));
+    savedModal.addEventListener('click', (e) => {
+      if (e.target === savedModal) savedModal.classList.remove('open');
+    });
+
+    clearChatBtn.addEventListener('click', () => {
+      chatHistory = [];
+      saveStorage(STORAGE_CHAT_KEY, []);
+      chatFeed.innerHTML = '';
+      showWelcomeMessage();
+      showToast('Chat cleared');
+    });
+
+    // Live Paint & Skin Tone Popover Logic
+    const paintPopover = document.getElementById('paintPopover');
+    const paintToggleBtn = document.getElementById('paintToggleBtn');
+    const closePopoverBtn = document.getElementById('closePopoverBtn');
+    const popoverTabs = document.getElementById('popoverTabs');
+    const popPanels = {
+      paint: document.getElementById('popPanelPaint'),
+      skin: document.getElementById('popPanelSkin')
+    };
+
+    const paintCanvas = document.getElementById('paintCanvas');
+    const paintCanvasWrap = document.getElementById('paintCanvasWrap');
+    const paintCursor = document.getElementById('paintCursor');
+    const paintHueSlider = document.getElementById('paintHueSlider');
+    const paintHueVal = document.getElementById('paintHueVal');
+    const paintLiveSwatch = document.getElementById('paintLiveSwatch');
+    const paintHexReadout = document.getElementById('paintHexReadout');
+    const paintNativePicker = document.getElementById('paintNativePicker');
+    const paintInsertBtn = document.getElementById('paintInsertBtn');
+    const paintAnalyzeBtn = document.getElementById('paintAnalyzeBtn');
+
+    let paintHue = 210;
+    let paintXFrac = 0.75;
+    let paintYFrac = 0.25;
+    let paintHex = '#3B82F6';
+    let isDraggingPaint = false;
+
+    function drawPaintCanvas() {
+      const ctx = paintCanvas.getContext('2d');
+      const w = paintCanvas.width;
+      const h = paintCanvas.height;
+
+      const baseRgb = hslToRgb(paintHue, 100, 50);
+      ctx.fillStyle = rgbToHex(baseRgb.r, baseRgb.g, baseRgb.b);
+      ctx.fillRect(0, 0, w, h);
+
+      const whiteGrad = ctx.createLinearGradient(0, 0, w, 0);
+      whiteGrad.addColorStop(0, '#FFFFFF');
+      whiteGrad.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = whiteGrad;
+      ctx.fillRect(0, 0, w, h);
+
+      const blackGrad = ctx.createLinearGradient(0, 0, 0, h);
+      blackGrad.addColorStop(0, 'rgba(0,0,0,0)');
+      blackGrad.addColorStop(1, '#000000');
+      ctx.fillStyle = blackGrad;
+      ctx.fillRect(0, 0, w, h);
+    }
+
+    function pickPaintAt(xFrac, yFrac) {
+      paintXFrac = Math.max(0, Math.min(1, xFrac));
+      paintYFrac = Math.max(0, Math.min(1, yFrac));
+      paintCursor.style.left = `${paintXFrac * 100}%`;
+      paintCursor.style.top = `${paintYFrac * 100}%`;
+
+      const ctx = paintCanvas.getContext('2d');
+      const px = Math.min(paintCanvas.width - 1, Math.max(0, Math.round(paintXFrac * (paintCanvas.width - 1))));
+      const py = Math.min(paintCanvas.height - 1, Math.max(0, Math.round(paintYFrac * (paintCanvas.height - 1))));
+      const d = ctx.getImageData(px, py, 1, 1).data;
+      paintHex = rgbToHex(d[0], d[1], d[2]);
+      paintLiveSwatch.style.backgroundColor = paintHex;
+      paintHexReadout.textContent = paintHex;
+      paintNativePicker.value = paintHex;
+    }
+
+    function updatePaintFromPointer(clientX, clientY) {
+      const rect = paintCanvasWrap.getBoundingClientRect();
+      pickPaintAt((clientX - rect.left) / rect.width, (clientY - rect.top) / rect.height);
+    }
+
+    paintCanvasWrap.addEventListener('pointerdown', (e) => {
+      isDraggingPaint = true;
+      paintCanvasWrap.setPointerCapture(e.pointerId);
+      updatePaintFromPointer(e.clientX, e.clientY);
+    });
+    paintCanvasWrap.addEventListener('pointermove', (e) => {
+      if (isDraggingPaint) updatePaintFromPointer(e.clientX, e.clientY);
+    });
+    paintCanvasWrap.addEventListener('pointerup', () => { isDraggingPaint = false; });
+
+    paintHueSlider.addEventListener('input', () => {
+      paintHue = Number(paintHueSlider.value);
+      paintHueVal.textContent = `${paintHue}°`;
+      drawPaintCanvas();
+      pickPaintAt(paintXFrac, paintYFrac);
+    });
+
+    const paintEyedropperBtn = document.getElementById('paintEyedropperBtn');
+    paintEyedropperBtn.addEventListener('click', async () => {
+      if (!('EyeDropper' in window)) {
+        showToast('Eyedropper requires Chrome/Edge — use the Paint Canvas');
+        return;
+      }
+      try {
+        const res = await new window.EyeDropper().open();
+        paintHex = res.sRGBHex.toUpperCase();
+        paintLiveSwatch.style.backgroundColor = paintHex;
+        paintHexReadout.textContent = paintHex;
+        paintNativePicker.value = paintHex;
+      } catch {
+        // User cancelled eyedropper
+      }
+    });
+
+    paintNativePicker.addEventListener('input', () => {
+      paintHex = paintNativePicker.value.toUpperCase();
+      paintLiveSwatch.style.backgroundColor = paintHex;
+      paintHexReadout.textContent = paintHex;
+    });
+
+    paintInsertBtn.addEventListener('click', () => {
+      promptInput.value = promptInput.value ? `${promptInput.value.trim()} ${paintHex}` : paintHex;
+      paintPopover.classList.remove('open');
+      promptInput.focus();
+    });
+
+    paintAnalyzeBtn.addEventListener('click', () => {
+      paintPopover.classList.remove('open');
+      submitPrompt(`Analyze ${paintHex}`);
+    });
+
+    // Skin Customizer inside Popover
+    const popSkinGrid = document.getElementById('popSkinGrid');
+    const skinDepthSlider = document.getElementById('skinDepthSlider');
+    const skinWarmthSlider = document.getElementById('skinWarmthSlider');
+    const skinDepthVal = document.getElementById('skinDepthVal');
+    const skinWarmthVal = document.getElementById('skinWarmthVal');
+    const skinLiveSwatch = document.getElementById('skinLiveSwatch');
+    const skinHexReadout = document.getElementById('skinHexReadout');
+    const skinInsertBtn = document.getElementById('skinInsertBtn');
+    const skinPopAnalyzeBtn = document.getElementById('skinPopAnalyzeBtn');
+
+    let customSkinHex = '#CFA37E';
+    let customSkinChroma = 0.082;
+
+    function updateCustomSkin() {
+      const L = Number(skinDepthSlider.value) / 100;
+      const h = Number(skinWarmthSlider.value);
+      skinDepthVal.textContent = `${Math.round(L * 100)}%`;
+      skinWarmthVal.textContent = `${h}°`;
+      customSkinHex = oklchToHex(L, customSkinChroma, h);
+      skinLiveSwatch.style.backgroundColor = customSkinHex;
+      skinHexReadout.textContent = `${customSkinHex} · Custom Skin`;
+    }
+
+    SKIN_TONE_PRESETS.forEach((preset, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `skin-swatch${idx === 5 ? ' active' : ''}`;
+      btn.style.backgroundColor = preset.hex;
+      btn.title = `${preset.name} (${preset.depth} · ${preset.undertoneHint})`;
+      btn.addEventListener('click', () => {
+        popSkinGrid.querySelectorAll('.skin-swatch').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        const ok = hexToOklch(preset.hex) || { L: 0.72, C: 0.08, h: 55 };
+        customSkinChroma = Math.max(0.03, Math.min(0.11, ok.C));
+        skinDepthSlider.value = Math.round(ok.L * 100);
+        skinWarmthSlider.value = Math.max(15, Math.min(85, Math.round(ok.h)));
+        updateCustomSkin();
+      });
+      popSkinGrid.appendChild(btn);
+    });
+
+    skinDepthSlider.addEventListener('input', updateCustomSkin);
+    skinWarmthSlider.addEventListener('input', updateCustomSkin);
+
+    skinInsertBtn.addEventListener('click', () => {
+      promptInput.value = `Analyze skin tone ${customSkinHex}`;
+      paintPopover.classList.remove('open');
+      promptInput.focus();
+    });
+
+    skinPopAnalyzeBtn.addEventListener('click', () => {
+      paintPopover.classList.remove('open');
+      submitPrompt(`Analyze skin tone ${customSkinHex}`);
+    });
+
+    popoverTabs.addEventListener('click', (e) => {
+      const tab = e.target.closest('.mode-tab');
+      if (!tab) return;
+      const ptab = tab.dataset.ptab;
+      popoverTabs.querySelectorAll('.mode-tab').forEach((t) => t.classList.toggle('active', t === tab));
+      Object.entries(popPanels).forEach(([k, el]) => el.classList.toggle('active', k === ptab));
+    });
+
+    paintToggleBtn.addEventListener('click', () => {
+      const opening = !paintPopover.classList.contains('open');
+      paintPopover.classList.toggle('open', opening);
+      if (opening) {
+        drawPaintCanvas();
+        pickPaintAt(paintXFrac, paintYFrac);
+        updateCustomSkin();
+      }
+    });
+
+    closePopoverBtn.addEventListener('click', () => paintPopover.classList.remove('open'));
+
+    const inspireBtn = document.getElementById('inspireBtn');
+    if (inspireBtn) {
+      inspireBtn.addEventListener('click', () => submitPrompt('inspire me'));
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        promptInput.focus();
+        return;
+      }
+      if (e.key === '/' && !['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) {
+        e.preventDefault();
+        promptInput.focus();
+        promptInput.value = '/';
+        promptInput.dispatchEvent(new Event('input'));
+        return;
+      }
+      if (e.key === 'Escape') {
+        exportModal.classList.remove('open');
+        savedModal.classList.remove('open');
+        paintPopover.classList.remove('open');
+      }
+    });
+
+    labAutoFixBtn.addEventListener('click', autoFixContrastLab);
+
+    copyShareLinkBtn.addEventListener('click', () => {
+      const url = new URL(window.location.href);
+      url.search = '';
+      if (lastCommandText) {
+        url.searchParams.set('cmd', lastCommandText);
+      } else if (activePalette && activePalette.colors && activePalette.colors[0]) {
+        url.searchParams.set('color', activePalette.colors[0].hex.replace('#', ''));
+      }
+      copyToClipboard(url.toString(), 'Shareable link copied!');
+    });
+
+    // Command Autocomplete
+    const AUTOCOMPLETE_CMDS = [
+      { cmd: 'analyze ', label: 'analyze <color>', desc: 'Undertone, OKLCH, WCAG & harmonies' },
+      { cmd: 'shades ', label: 'shades <color>', desc: '9-step OKLCH tint & shade scale' },
+      { cmd: 'outfit matcher ', label: 'outfit matcher <c1> [c2]', desc: '3 outfits from 1 or 2 pieces' },
+      { cmd: 'compare ', label: 'compare <c1> and <c2>', desc: 'ΔE00 distance & OKLCH shift' },
+      { cmd: 'contrast ', label: 'contrast <c1> and <c2>', desc: 'WCAG 2.1 AA/AAA ratio check' },
+      { cmd: 'gradient ', label: 'gradient <c1> and <c2>', desc: 'Linear, radial & mesh studio' },
+      { cmd: 'dark ui ', label: 'dark ui <accent>', desc: '6-token dark UI system' },
+      { cmd: 'skin tone', label: 'skin tone', desc: 'ITA° depth & seasonal match' },
+      { cmd: 'find my color season', label: 'find my color season', desc: '3-step interactive season quiz' },
+      { cmd: 'inspire me', label: 'inspire me', desc: 'Pick a curated color to analyze' },
+      { cmd: 'help', label: 'help [command]', desc: 'Browse all commands & examples' }
+    ];
+    let acActiveIdx = -1;
+
+    function updateAutocomplete() {
+      const val = promptInput.value;
+      const trimmed = val.trim().toLowerCase();
+      if (!trimmed) {
+        cmdAutocomplete.classList.remove('open');
+        acActiveIdx = -1;
+        return;
+      }
+      const query = trimmed.startsWith('/') ? trimmed.slice(1) : trimmed;
+      if (query.includes(' ') && !AUTOCOMPLETE_CMDS.some((c) => c.cmd.trim().startsWith(query))) {
+        cmdAutocomplete.classList.remove('open');
+        acActiveIdx = -1;
+        return;
+      }
+      const matches = trimmed.startsWith('/') && !query
+        ? AUTOCOMPLETE_CMDS
+        : AUTOCOMPLETE_CMDS.filter((c) => c.label.toLowerCase().startsWith(query) || c.cmd.toLowerCase().startsWith(query));
+      if (!matches.length || (matches.length === 1 && matches[0].cmd.trim() === query)) {
+        cmdAutocomplete.classList.remove('open');
+        acActiveIdx = -1;
+        return;
+      }
+      cmdAutocomplete.innerHTML = '';
+      matches.slice(0, 6).forEach((m, idx) => {
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.className = `cmd-item${idx === 0 ? ' active' : ''}`;
+        item.innerHTML = `<span class="cmd-item-name">${m.label}</span><span class="cmd-item-usage">${m.desc}</span>`;
+        item.addEventListener('click', () => {
+          promptInput.value = m.cmd;
+          cmdAutocomplete.classList.remove('open');
+          promptInput.focus();
+        });
+        cmdAutocomplete.appendChild(item);
+      });
+      acActiveIdx = 0;
+      cmdAutocomplete.classList.add('open');
+    }
+
+    promptInput.addEventListener('input', updateAutocomplete);
+    promptInput.addEventListener('keydown', (e) => {
+      if (!cmdAutocomplete.classList.contains('open')) return;
+      const items = [...cmdAutocomplete.querySelectorAll('.cmd-item')];
+      if (!items.length) return;
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        acActiveIdx = (acActiveIdx + 1) % items.length;
+        items.forEach((el, i) => el.classList.toggle('active', i === acActiveIdx));
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        acActiveIdx = (acActiveIdx - 1 + items.length) % items.length;
+        items.forEach((el, i) => el.classList.toggle('active', i === acActiveIdx));
+      } else if (e.key === 'Tab') {
+        e.preventDefault();
+        if (items[acActiveIdx]) items[acActiveIdx].click();
+      } else if (e.key === 'Escape') {
+        cmdAutocomplete.classList.remove('open');
+      }
+    });
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.composer-wrap')) cmdAutocomplete.classList.remove('open');
+    });
+
+    // Initialize
+    updateContrastLab();
+    savedPalettes = loadStorage(STORAGE_PALETTES_KEY, []);
+    recentColors = loadStorage(STORAGE_RECENT_KEY, []);
+    syncSavedViews();
+    renderRecentColors();
+
+    chatHistory = loadStorage(STORAGE_CHAT_KEY, []);
+    if (chatHistory.length > 0) {
+      chatHistory.forEach((item) => {
+        if (item.role === 'user') renderUserMessage(item.text, null);
+        else if (item.role === 'bot' && item.reply) renderBotMessage(item.reply);
+      });
+    } else {
+      showWelcomeMessage();
+    }
+
+    // Shareable URL Parameters (?color=FF69B4 or ?cmd=shades+hot+pink)
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const urlCmd = params.get('cmd');
+      const urlColor = params.get('color');
+      if (urlCmd) {
+        submitPrompt(urlCmd);
+      } else if (urlColor) {
+        const cleanHex = urlColor.startsWith('#') ? urlColor : `#${urlColor}`;
+        submitPrompt(`Analyze ${cleanHex}`);
+      }
+    } catch {
+      // Ignore invalid URLSearchParams
+    }
+
+    if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>

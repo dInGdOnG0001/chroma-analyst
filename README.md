@@ -1,4 +1,3 @@
-```markdown
 # Chroma Analyst
 
 **[Live Demo →](https://dingdong0001.github.io/chroma-analyst/)**

@@ -35,24 +35,3 @@ chroma-analyst/
 └── .github/workflows/
     └── site-checks.yml         # CI: HTMLHint, JS syntax checks & unit tests
 ```
-
-## Local Development & Testing
-
-Because the app uses native ES modules (`<script type="module">`), serve it over a local HTTP server rather than `file://`:
-
-```bash
-npx serve .
-```
-
-Run the automated test suite (Node.js 18+):
-
-```bash
-npm test
-```
-
-## Deploying to GitHub Pages
-
-1. Push this repository to GitHub (on `main`).
-2. Go to **Settings → Pages**.
-3. Under **Build and deployment**, select **Deploy from a branch**, choose `main` and `/ (root)`, and click **Save**.
-4. GitHub Actions will automatically run `Site Checks` on every push and pull request.

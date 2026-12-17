@@ -68,6 +68,4 @@ Have a palette idea, found a swatch quirk, or want to suggest a new chatbot comm
 
 Built by **Ashish Mhaskar** ([@dInGdOnG0001](https://www.google.com/search?q=https://github.com/dInGdOnG0001))
 
-```
 
-```
